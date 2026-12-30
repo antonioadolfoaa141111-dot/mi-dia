@@ -1,0 +1,50 @@
+name: Compilar APK de Mi Día
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build_android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar código del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Configurar Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Crear base de Android sin pisar tu código
+        run: |
+          if [ ! -d "android" ]; then
+            cp -r lib /tmp/lib_backup
+            cp pubspec.yaml /tmp/pubspec_backup.yaml
+            flutter create . --platforms=android --org com.midia.app --project-name mi_dia
+            rm -rf lib test
+            cp -r /tmp/lib_backup lib
+            cp /tmp/pubspec_backup.yaml pubspec.yaml
+            sed -i 's/android:label="mi_dia"/android:label="Mi Día"/g' android/app/src/main/AndroidManifest.xml || true
+          fi
+
+      - name: Instalar dependencias
+        run: flutter pub get
+
+      - name: Compilar APK (Release)
+        run: flutter build apk --release
+
+      - name: Subir APK para descargar
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiDia-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
